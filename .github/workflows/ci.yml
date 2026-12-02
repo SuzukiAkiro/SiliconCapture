@@ -1,0 +1,70 @@
+name: macOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Swift 6 / Apple Silicon
+    # Standard macos-15 runners are ARM64; assert that before executing tests.
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Inspect toolchain
+        run: |
+          test "$(uname -m)" = arm64
+          sw_vers
+          swift --version
+          xcodebuild -version
+
+      - name: Validate scripts and project metadata
+        run: |
+          bash -n Scripts/build.sh Scripts/test.sh Scripts/swift-env.sh Scripts/package-dmg.sh
+          plutil -lint Documentation/Info.plist SiliconCapture.xcodeproj/project.pbxproj
+          plutil -lint SiliconCapture/Resources/en.lproj/Localizable.strings SiliconCapture/Resources/ru.lproj/Localizable.strings
+
+      - name: Run generated-fixture integration checks
+        run: Scripts/test.sh
+
+      - name: Build Release application
+        run: Scripts/build.sh
+
+      - name: Check Xcode project
+        run: |
+          xcodebuild -project SiliconCapture.xcodeproj -scheme SiliconCapture \
+            -configuration Release -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath build/Xcode CODE_SIGNING_ALLOWED=NO build
+
+      - name: Verify local application and package DMG
+        run: |
+          codesign --verify --deep --strict "build/Silicon Capture.app"
+          cmp LICENSE "build/Silicon Capture.app/Contents/Resources/LICENSE"
+          cmp SOURCE_NOTICE.txt "build/Silicon Capture.app/Contents/Resources/SOURCE_NOTICE.txt"
+          "build/Silicon Capture.app/Contents/MacOS/SiliconCapture" --diagnostics > build/diagnostics.txt
+          Scripts/package-dmg.sh
+          hdiutil verify build/SiliconCapture-0.1-arm64.dmg
+
+      - name: Upload local build for inspection
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: SiliconCapture-arm64-local-build
+          path: |
+            build/SiliconCapture-0.1-arm64.dmg
+            build/diagnostics.txt
+          if-no-files-found: error
+          retention-days: 7

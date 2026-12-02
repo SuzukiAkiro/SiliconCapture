@@ -1,0 +1,27 @@
+name: Bug report
+description: Report a reproducible problem in Silicon Capture.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include expected behavior and steps to reproduce.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: macOS, chip, memory, Swift/Xcode version and application commit/version.
+    validations:
+      required: true
+  - type: textarea
+    id: dataset
+    attributes:
+      label: Dataset and reconstruction settings
+      description: If relevant, provide frame count, camera/file format, detail level and masking settings. Photos are optional.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Relevant diagnostics
+      description: Include relevant errors or a diagnostic report, removing personal paths or EXIF details you do not want to share.
